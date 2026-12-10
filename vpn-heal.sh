@@ -83,12 +83,13 @@ uptime_seconds() {
     jq -r 'if .State.Running then ((now | floor) - (.State.StartedAt | sub("\\.[0-9]+"; "") | fromdateiso8601)) else empty end'
 }
 
+# sets PROXY_ERROR to curl's message when the check fails
 is_proxy_ok() {
   if [ -n "$HTTPPROXY_USER" ]
   then
-    curl -fsS --max-time "$CHECK_TIMEOUT" -x "$PROXY_URL" --proxy-user "${HTTPPROXY_USER}:${HTTPPROXY_PASSWORD}" -o /dev/null "$CHECK_URL" 2>/dev/null
+    PROXY_ERROR=$(curl -fsS --max-time "$CHECK_TIMEOUT" -x "$PROXY_URL" --proxy-user "${HTTPPROXY_USER}:${HTTPPROXY_PASSWORD}" -o /dev/null "$CHECK_URL" 2>&1)
   else
-    curl -fsS --max-time "$CHECK_TIMEOUT" -x "$PROXY_URL" -o /dev/null "$CHECK_URL" 2>/dev/null
+    PROXY_ERROR=$(curl -fsS --max-time "$CHECK_TIMEOUT" -x "$PROXY_URL" -o /dev/null "$CHECK_URL" 2>&1)
   fi
 }
 
@@ -104,7 +105,7 @@ is_healthy() {
 
   if ! is_proxy_ok
   then
-    log "$CHECK_URL is not reachable via proxy $PROXY_URL"
+    log "$CHECK_URL is not reachable via proxy $PROXY_URL ($PROXY_ERROR)"
     return 1
   fi
 }

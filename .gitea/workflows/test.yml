@@ -2,12 +2,11 @@ name: Test
 
 on:
   push:
+    branches-ignore:
+      - main
   pull_request:
   workflow_dispatch:
-
-concurrency:
-  group: ${{ gitea.workflow }}-${{ gitea.ref }}
-  cancel-in-progress: true
+  workflow_call:
 
 jobs:
   test:

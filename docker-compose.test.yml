@@ -1,8 +1,10 @@
 services:
   primary:
-    build: ./test/primary
+    build: ./test/stub
+    image: vpn-heal-test-stub
     container_name: test-primary
     init: true
+    command: ["python", "-u", "/proxy.py"]
     environment:
       - HTTPPROXY_USER=testuser
       - HTTPPROXY_PASSWORD=testpass
@@ -14,15 +16,18 @@ services:
       start_period: 20s
 
   site:
-    image: alpine:3.18
+    build: ./test/stub
+    image: vpn-heal-test-stub
     container_name: test-site
     init: true
-    command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 80 -h /www"]
+    command: ["python", "-u", "/site.py"]
 
   discord:
-    build: ./test/discord
+    build: ./test/stub
+    image: vpn-heal-test-stub
     container_name: test-discord
     init: true
+    command: ["python", "-u", "/discord.py"]
 
   dependent-auto:
     image: alpine:3.18

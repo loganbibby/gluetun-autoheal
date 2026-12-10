@@ -15,7 +15,11 @@ env:
   IMAGE_NAME: ${{ gitea.repository }}:latest
 
 jobs:
+  test:
+    uses: ./.gitea/workflows/test.yml
+
   build-docker-image:
+    needs: test
     uses: self:core/actions/.gitea/workflows/build_docker_image.yml@main
     secrets:
       registry_username: ${{ secrets.CI_REGISTRY_USERNAME }}
@@ -25,4 +29,4 @@ jobs:
     needs: build-docker-image
     uses: self:core/actions/.gitea/workflows/send_portainer_webhook.yml@main
     secrets:
-      webhook_id: ${{ secrets.PORTAINER_WEBHOOK_ID }}
+      webhook_id: ${{ secrets.PORTAINER_WEBHOOK_ID }

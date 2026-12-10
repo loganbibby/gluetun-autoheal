@@ -1,8 +1,9 @@
+"""Stand-in for a Discord webhook: logs one line per POST."""
 import json
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
-class Handler(BaseHTTPRequestHandler):
+class Webhook(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         try:
@@ -17,4 +18,4 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-HTTPServer(("", 8080), Handler).serve_forever()
+ThreadingHTTPServer(("", 8080), Webhook).serve_forever()

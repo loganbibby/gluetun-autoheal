@@ -132,4 +132,4 @@ Scenarios covered:
 - A primary that is still starting is not restarted.
 - Wrong proxy credentials fail the check.
 
-The stub proxy blocks the Discord stub, so the alert only arrives if it bypasses the proxy. The suite takes a few minutes, exits non-zero on any failure, prints the heal and Discord logs when something fails, and removes everything when it finishes. [.gitea/workflows/test.yml](.gitea/workflows/test.yml) runs it on every push and pull request.
+The stub proxy blocks the Discord stub, so the alert only arrives if it bypasses the proxy. The suite takes a few minutes, exits non-zero on any failure, prints the heal and Discord logs when something fails, and removes everything when it finishes. [.gitea/workflows/test.yml](.gitea/workflows/test.yml) runs it on pull requests and pushes to other branches, and [.gitea/workflows/build.yml](.gitea/workflows/build.yml) runs it before building the image.

@@ -48,6 +48,7 @@ expect() {
 started_at() { docker inspect -f '{{.State.StartedAt}}' "$1"; }
 is_running() { [ "$(docker inspect -f '{{.State.Running}}' "$1")" = true ]; }
 primary_healthy() { [ "$(docker inspect -f '{{.State.Health.Status}}' "$PRIMARY")" = healthy ]; }
+discord_ready() { docker exec "$DISCORD" python -c "import socket; socket.create_connection(('127.0.0.1', 8080), 1)" >/dev/null 2>&1; }
 restarted_since() { [ "$(started_at "$1")" != "$2" ]; }
 unchanged() { [ "$(started_at "$1")" = "$2" ]; }
 started_before() { [[ "$(started_at "$1")" < "$(started_at "$2")" ]]; }
@@ -72,17 +73,25 @@ reset() {
   docker restart -t 1 "$PRIMARY" >/dev/null
   wait_for 30 primary_healthy || fail "primary healthy during reset"
   "${COMPOSE[@]}" up -d --force-recreate --no-deps discord >/dev/null 2>&1
+  wait_for 30 discord_ready || fail "discord stub ready during reset"
+}
+
+# run_scenario <function>: run it and print the relevant logs if anything failed.
+run_scenario() {
+  local before=$FAILED
+  "$1"
+  if [ "$FAILED" -gt "$before" ]
+  then
+    local name
+    for name in "$HEAL" "$PRIMARY" "$DISCORD"
+    do
+      echo "  ---- $name logs ----"
+      docker logs "$name" 2>&1 | tail -40 | sed 's/^/  | /'
+    done
+  fi
 }
 
 cleanup() {
-  if [ "$FAILED" -gt 0 ]
-  then
-    echo
-    echo "---- heal logs ----"
-    docker logs "$HEAL" 2>&1 | tail -60
-    echo "---- discord logs ----"
-    docker logs "$DISCORD" 2>&1 | tail -20
-  fi
   "${COMPOSE[@]}" down -v --remove-orphans -t 1 >/dev/null 2>&1
 }
 trap cleanup EXIT
@@ -192,13 +201,13 @@ then
   exit 1
 fi
 
-scenario_healthy_left_alone
-scenario_unhealthy
-scenario_stopped
-scenario_proxy_check_fails
-scenario_scheduled_restart
-scenario_starting_not_restarted
-scenario_wrong_proxy_credentials
+run_scenario scenario_healthy_left_alone
+run_scenario scenario_unhealthy
+run_scenario scenario_stopped
+run_scenario scenario_proxy_check_fails
+run_scenario scenario_scheduled_restart
+run_scenario scenario_starting_not_restarted
+run_scenario scenario_wrong_proxy_credentials
 
 echo
 echo "$PASSED passed, $FAILED failed"
