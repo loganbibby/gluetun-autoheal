@@ -9,7 +9,7 @@ Every `CHECK_INTERVAL` seconds, [vpn-heal.sh](vpn-heal.sh) checks that:
 
 If either check fails, it restarts the primary container and polls until it is healthy again or `HEALTHY_TIMEOUT` is reached.
 
-- **Recovered:** containers that depend on the primary are restarted.
+- **Recovered:** containers that depend on the primary are restarted. This also happens if it recovers after the timeout, on the first successful check.
 - **Timeout:** a Discord alert is sent, bypassing the proxy. Repeat alerts are limited by `ALERT_COOLDOWN`.
 
 The primary container is also restarted on a schedule (`RESTART_INTERVAL`, 24h by default). Uptime is measured from the container's last start, so any restart resets the clock. A scheduled restart follows the same flow as an unhealthy one.

@@ -41,6 +41,8 @@ case "${DOCKER_SOCK}" in
 esac
 
 LAST_ALERT=0
+# true while the primary was restarted but its dependents have not been yet
+PENDING_DEPENDENTS=false
 
 log() {
   echo "$(date +%d-%m-%Y" "%H:%M:%S) $*"
@@ -177,26 +179,9 @@ wait_until_healthy() {
   return 1
 }
 
-heal_cycle() {
+restart_dependents() {
   local reason="$1"
   local dependent
-
-  log "Restarting $PRIMARY_CONTAINER ($reason)"
-  notify_info "Restarting $PRIMARY_CONTAINER ($reason)"
-
-  if ! restart_container "$PRIMARY_CONTAINER"
-  then
-    log_err "Restarting $PRIMARY_CONTAINER failed"
-    alert_timeout "Failed to restart $PRIMARY_CONTAINER ($reason)."
-    return 1
-  fi
-
-  if ! wait_until_healthy
-  then
-    log_err "$PRIMARY_CONTAINER not healthy after ${HEALTHY_TIMEOUT}s"
-    alert_timeout "$PRIMARY_CONTAINER is still unhealthy ${HEALTHY_TIMEOUT}s after restart ($reason)."
-    return 1
-  fi
 
   log "$PRIMARY_CONTAINER is healthy"
   for dependent in $(get_dependents)
@@ -208,7 +193,32 @@ heal_cycle() {
       notify_info "Failed to restart dependent container $dependent."
     fi
   done
+  PENDING_DEPENDENTS=false
   notify_info "$PRIMARY_CONTAINER is healthy again ($reason); dependent containers restarted."
+}
+
+heal_cycle() {
+  local reason="$1"
+
+  log "Restarting $PRIMARY_CONTAINER ($reason)"
+  notify_info "Restarting $PRIMARY_CONTAINER ($reason)"
+
+  if ! restart_container "$PRIMARY_CONTAINER"
+  then
+    log_err "Restarting $PRIMARY_CONTAINER failed"
+    alert_timeout "Failed to restart $PRIMARY_CONTAINER ($reason)."
+    return 1
+  fi
+  PENDING_DEPENDENTS=true
+
+  if ! wait_until_healthy
+  then
+    log_err "$PRIMARY_CONTAINER not healthy after ${HEALTHY_TIMEOUT}s"
+    alert_timeout "$PRIMARY_CONTAINER is still unhealthy ${HEALTHY_TIMEOUT}s after restart ($reason)."
+    return 1
+  fi
+
+  restart_dependents "$reason"
 }
 
 trap 'exit 143' TERM INT
@@ -248,6 +258,9 @@ do
   elif ! is_healthy
   then
     heal_cycle "unhealthy" || true
+  elif [ "$PENDING_DEPENDENTS" = true ]
+  then
+    restart_dependents "recovered after timeout"
   elif [ "$RESTART_INTERVAL" -gt 0 ]
   then
     uptime=$(uptime_seconds) || uptime=""
