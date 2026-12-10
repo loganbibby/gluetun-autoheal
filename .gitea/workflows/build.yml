@@ -29,4 +29,4 @@ jobs:
     needs: build-docker-image
     uses: self:core/actions/.gitea/workflows/send_portainer_webhook.yml@main
     secrets:
-      webhook_id: ${{ secrets.PORTAINER_WEBHOOK_ID }
+      webhook_id: ${{ secrets.PORTAINER_WEBHOOK_ID }}
