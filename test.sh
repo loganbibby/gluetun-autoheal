@@ -54,6 +54,8 @@ unchanged() { [ "$(started_at "$1")" = "$2" ]; }
 started_before() { [[ "$(started_at "$1")" < "$(started_at "$2")" ]]; }
 heal_log_has() { docker logs "$HEAL" 2>&1 | grep -qF -- "$1"; }
 heal_log_lacks() { ! heal_log_has "$1"; }
+# While Docker tears a stopped container down it can still report healthy, so the failed proxy check may notice first.
+heal_saw_primary_down() { heal_log_has "docker health status is 'stopped'" || heal_log_has "is not reachable via proxy"; }
 discord_has() { docker logs "$DISCORD" 2>&1 | grep -qF -- "$1"; }
 discord_count_is() { [ "$(docker logs "$DISCORD" 2>&1 | grep -cF -- "$1")" -eq "$2" ]; }
 proxy_blocks_discord() {
@@ -135,7 +137,7 @@ scenario_stopped() {
   expect "primary running again" 30 is_running "$PRIMARY"
   expect "primary restarted" 5 restarted_since "$PRIMARY" "$p0"
   expect "dependent restarted" 40 restarted_since "$DEP_AUTO" "$a0"
-  check "stopped status logged" heal_log_has "docker health status is 'stopped'"
+  check "stopped primary noticed" heal_saw_primary_down
 }
 
 scenario_proxy_check_fails() {
