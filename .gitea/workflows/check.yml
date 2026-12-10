@@ -1,0 +1,19 @@
+name: Check Docker Base Image and Rebuild
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  
+  workflow_dispatch:
+
+jobs:
+  check-base-image:
+    uses: self:core/actions/.gitea/workflows/check_docker_base_image.yml@main
+    secrets:
+      registry_username: ${{ secrets.CI_REGISTRY_USERNAME }}
+      registry_password: ${{ secrets.CI_REGISTRY_TOKEN }}
+
+  build-docker-image:
+    needs: check-base-image
+    if: needs.check-base-image.outputs.needs-updating == 'true'
+    uses: ./.gitea/workflows/build.yml

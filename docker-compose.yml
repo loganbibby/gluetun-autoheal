@@ -1,0 +1,54 @@
+services:
+  gluetun:
+    image: qmcgaw/gluetun
+    container_name: gluetun
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - TZ=${TZ:-UTC}
+      - VPN_SERVICE_PROVIDER=${VPN_SERVICE_PROVIDER}
+      - VPN_TYPE=${VPN_TYPE}
+      - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
+      - SERVER_COUNTRIES=${SERVER_COUNTRIES:-}
+      - UPDATER_PERIOD=${UPDATER_PERIOD:-}
+      - FIREWALL_OUTBOUND_SUBNETS=${FIREWALL_OUTBOUND_SUBNETS:-}
+      - FIREWALL_INPUT_PORTS=${FIREWALL_INPUT_PORTS:-}
+      - FIREWALL_VPN_INPUT_PORTS=${FIREWALL_VPN_INPUT_PORTS:-}
+      - HTTPPROXY=${HTTPPROXY:-on}
+      - HTTPPROXY_USER=${HTTPPROXY_USER:-}
+      - HTTPPROXY_PASSWORD=${HTTPPROXY_PASSWORD:-}
+
+  dependent:
+    image: alpine:3.18
+    container_name: dependent
+    command: ["sh", "-c", "while true; do wget -q -O - https://ifconfig.me; echo; sleep 30; done"]
+    network_mode: "service:gluetun"
+    depends_on:
+      - gluetun
+
+  heal:
+    image: alpine:3.18
+    container_name: vpn-heal
+    init: true
+    command: ["sh", "-c", "apk add --no-cache curl jq >/dev/null && exec /vpn-heal.sh"]
+    volumes:
+      - ./vpn-heal.sh:/vpn-heal.sh:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - PRIMARY_CONTAINER=${PRIMARY_CONTAINER:-gluetun}
+      - PROXY_URL=${PROXY_URL:-http://gluetun:8888}
+      - HTTPPROXY_USER=${HTTPPROXY_USER:-}
+      - HTTPPROXY_PASSWORD=${HTTPPROXY_PASSWORD:-}
+      - CHECK_URL=${CHECK_URL:-https://google.com}
+      - CHECK_INTERVAL=${CHECK_INTERVAL:-15}
+      - HEALTHY_TIMEOUT=${HEALTHY_TIMEOUT:-120}
+      - RESTART_INTERVAL=${RESTART_INTERVAL:-600}
+      - DEPENDENT_CONTAINERS=${DEPENDENT_CONTAINERS:-}
+      - AUTODETECT_DEPENDENTS=${AUTODETECT_DEPENDENTS:-true}
+      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}
+      - NOTIFY_ON_RESTART=${NOTIFY_ON_RESTART:-true}
+    depends_on:
+      - gluetun
+    restart: unless-stopped

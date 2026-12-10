@@ -1,0 +1,67 @@
+services:
+  primary:
+    build: ./test/primary
+    container_name: test-primary
+    init: true
+    environment:
+      - HTTPPROXY_USER=testuser
+      - HTTPPROXY_PASSWORD=testpass
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/healthy"]
+      interval: 1s
+      timeout: 1s
+      retries: 1
+      start_period: 20s
+
+  site:
+    image: alpine:3.18
+    container_name: test-site
+    init: true
+    command: ["sh", "-c", "mkdir -p /www && echo ok > /www/index.html && exec httpd -f -p 80 -h /www"]
+
+  discord:
+    build: ./test/discord
+    container_name: test-discord
+    init: true
+
+  dependent-auto:
+    image: alpine:3.18
+    container_name: test-dependent-auto
+    init: true
+    command: ["sleep", "infinity"]
+    network_mode: "service:primary"
+
+  dependent-explicit:
+    image: alpine:3.18
+    container_name: test-dependent-explicit
+    init: true
+    command: ["sleep", "infinity"]
+
+  unrelated:
+    image: alpine:3.18
+    container_name: test-unrelated
+    init: true
+    command: ["sleep", "infinity"]
+
+  heal:
+    build: .
+    container_name: test-heal
+    init: true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - PRIMARY_CONTAINER=test-primary
+      - PROXY_URL=http://test-primary:8888
+      - HTTPPROXY_USER=testuser
+      - HTTPPROXY_PASSWORD=${HEAL_PROXY_PASSWORD:-testpass}
+      - CHECK_URL=http://test-site/
+      - CHECK_INTERVAL=2
+      - CHECK_TIMEOUT=3
+      - HEALTHY_TIMEOUT=10
+      - HEALTHY_POLL_INTERVAL=1
+      - STOP_TIMEOUT=1
+      - RESTART_INTERVAL=${RESTART_INTERVAL:-0}
+      - DEPENDENT_CONTAINERS=test-dependent-explicit
+      - DISCORD_WEBHOOK_URL=http://test-discord:8080/webhook
+      - NOTIFY_ON_RESTART=true
+      - ALERT_COOLDOWN=3600
