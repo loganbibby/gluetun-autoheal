@@ -1,4 +1,4 @@
-# vpn-heal
+# Gluetun VPN Container Autohealer
 
 Watches a [gluetun](https://github.com/qdm12/gluetun) container and heals it when it stops working. Based on [docker-autoheal](https://github.com/willfarrell/docker-autoheal).
 
@@ -15,6 +15,45 @@ If either check fails, it restarts the primary container and polls until it is h
 The primary container is also restarted on a schedule (`RESTART_INTERVAL`, 24h by default). Uptime is measured from the container's last start, so any restart resets the clock. A scheduled restart follows the same flow as an unhealthy one.
 
 A primary container whose health status is `starting` is left alone until it settles.
+
+## Add to your stack
+
+The image is published to the GitHub Container Registry as `ghcr.io/loganbibby/gluetun-autoheal`.
+
+1. Make sure gluetun runs the HTTP proxy (`HTTPPROXY=on`, optionally with `HTTPPROXY_USER` and `HTTPPROXY_PASSWORD`) and that its `FIREWALL_INPUT_PORTS` includes `8888`.
+
+2. Add the service to the same compose file, or at least the same Docker network, as gluetun:
+
+   ```yaml
+   services:
+     vpn-heal:
+       image: ghcr.io/loganbibby/gluetun-autoheal:latest
+       container_name: vpn-heal
+       restart: unless-stopped
+       volumes:
+         - /var/run/docker.sock:/var/run/docker.sock
+       environment:
+         - PRIMARY_CONTAINER=gluetun
+         - PROXY_URL=http://gluetun:8888
+         - HTTPPROXY_USER=${HTTPPROXY_USER:-}
+         - HTTPPROXY_PASSWORD=${HTTPPROXY_PASSWORD:-}
+         - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}
+   ```
+
+   Set `PRIMARY_CONTAINER` to gluetun's `container_name`, and use the same name in `PROXY_URL`. Add any other variables from the table above.
+
+3. Containers that use gluetun's network (`network_mode: "service:gluetun"`) are restarted automatically. For other containers that need a restart, list them in `DEPENDENT_CONTAINERS`.
+
+4. Start it and check the logs:
+
+   ```sh
+   docker compose up -d vpn-heal
+   docker logs -f vpn-heal
+   ```
+
+   The first lines print the active configuration. Nothing else is logged while everything is healthy.
+
+Mounting the Docker socket gives the container full control of Docker on the host, so only run images you trust. Set `DOCKER_SOCK` to a `tcp://` endpoint of a socket proxy if you want to limit what it can do.
 
 ## Dependent containers
 
