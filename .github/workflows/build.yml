@@ -1,6 +1,11 @@
 name: Build Image
+
 on:
   push
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
   build:
