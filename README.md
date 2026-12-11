@@ -46,6 +46,7 @@ All configuration is through environment variables.
 | `NOTIFY_ON_RESTART` | `false` | Also send restart and recovery messages |
 | `ALERT_COOLDOWN` | `3600` | Seconds between repeated timeout alerts |
 | `STARTUP_DELAY` | `0` | Seconds to wait before the first check |
+| `STARTUP_GRACE_PERIOD` | `120` | Seconds after the primary container was created during which it is never restarted (`0` disables it). A missing container counts from the script's start |
 | `DOCKER_SOCK` | `/var/run/docker.sock` | Docker socket path, or a `tcp://` / `tcps://` endpoint |
 | `CURL_TIMEOUT` | `30` | Seconds before Docker API and Discord requests time out |
 
@@ -129,7 +130,7 @@ Scenarios covered:
 - An unhealthy or stopped primary is restarted, then its dependents.
 - A failing proxy check restarts the primary. If it never recovers, one Discord alert is sent and repeats are suppressed. Dependents are restarted once it does recover.
 - A scheduled restart happens without a failed check.
-- A primary that is still starting is not restarted.
+- A primary that is still starting, or was created within `STARTUP_GRACE_PERIOD`, is not restarted.
 - Wrong proxy credentials fail the check.
 
 The stub proxy blocks the Discord stub, so the alert only arrives if it bypasses the proxy. The suite takes a few minutes, exits non-zero on any failure, prints the heal and Discord logs when something fails, and removes everything when it finishes. [.gitea/workflows/test.yml](.gitea/workflows/test.yml) runs it on pull requests and pushes to other branches, and [.gitea/workflows/build.yml](.gitea/workflows/build.yml) runs it before building the image.

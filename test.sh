@@ -188,6 +188,19 @@ scenario_starting_not_restarted() {
   check "no restart logged" heal_log_lacks "Restarting"
 }
 
+scenario_startup_grace() {
+  echo "Scenario: new primary is left alone during the startup grace period"
+  reset
+  local p0
+  p0=$(started_at "$PRIMARY")
+  start_heal STARTUP_GRACE_PERIOD=3600
+  docker exec "$PRIMARY" rm -f /tmp/healthy
+  expect "grace period logged" 15 heal_log_has "startup grace period"
+  sleep 6
+  check "unhealthy primary was not restarted" unchanged "$PRIMARY" "$p0"
+  check "no restart logged" heal_log_lacks "Restarting"
+}
+
 scenario_wrong_proxy_credentials() {
   echo "Scenario: wrong proxy credentials"
   reset
@@ -209,6 +222,7 @@ run_scenario scenario_stopped
 run_scenario scenario_proxy_check_fails
 run_scenario scenario_scheduled_restart
 run_scenario scenario_starting_not_restarted
+run_scenario scenario_startup_grace
 run_scenario scenario_wrong_proxy_credentials
 
 echo

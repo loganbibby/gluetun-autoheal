@@ -25,6 +25,7 @@ DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-""}
 NOTIFY_ON_RESTART=${NOTIFY_ON_RESTART:-false}
 ALERT_COOLDOWN=${ALERT_COOLDOWN:-3600}
 STARTUP_DELAY=${STARTUP_DELAY:-0}
+STARTUP_GRACE_PERIOD=${STARTUP_GRACE_PERIOD:-120}
 
 # only use unix domain socket if no TCP endpoint is defined
 case "${DOCKER_SOCK}" in
@@ -41,6 +42,7 @@ case "${DOCKER_SOCK}" in
 esac
 
 LAST_ALERT=0
+START_TIME=$(date +%s)
 # true while the primary was restarted but its dependents have not been yet
 PENDING_DEPENDENTS=false
 
@@ -83,6 +85,21 @@ docker_health_status() {
 uptime_seconds() {
   container_inspect "$PRIMARY_CONTAINER" | \
     jq -r 'if .State.Running then ((now | floor) - (.State.StartedAt | sub("\\.[0-9]+"; "") | fromdateiso8601)) else empty end'
+}
+
+# true (and logs) while the primary is younger than STARTUP_GRACE_PERIOD; a missing primary counts from this script's start
+in_startup_grace() {
+  local age
+
+  [ "$STARTUP_GRACE_PERIOD" -gt 0 ] || return 1
+  age=$(container_inspect "$PRIMARY_CONTAINER" | \
+    jq -r '(now | floor) - (.Created | sub("\\.[0-9]+"; "") | fromdateiso8601)') || age=$(( $(date +%s) - START_TIME ))
+  if [ "$age" -lt "$STARTUP_GRACE_PERIOD" ]
+  then
+    log "$PRIMARY_CONTAINER is ${age}s old, within the ${STARTUP_GRACE_PERIOD}s startup grace period"
+    return 0
+  fi
+  return 1
 }
 
 # sets PROXY_ERROR to curl's message when the check fails
@@ -252,7 +269,10 @@ fi
 
 while true
 do
-  if [ "$(docker_health_status || echo missing)" = "starting" ]
+  if in_startup_grace
+  then
+    :
+  elif [ "$(docker_health_status || echo missing)" = "starting" ]
   then
     log "$PRIMARY_CONTAINER is still starting"
   elif ! is_healthy

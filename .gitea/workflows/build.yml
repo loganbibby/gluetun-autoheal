@@ -24,9 +24,3 @@ jobs:
     secrets:
       registry_username: ${{ secrets.CI_REGISTRY_USERNAME }}
       registry_password: ${{ secrets.CI_REGISTRY_TOKEN }}
-    
-  send-portainer-webhook:
-    needs: build-docker-image
-    uses: self:core/actions/.gitea/workflows/send_portainer_webhook.yml@main
-    secrets:
-      webhook_id: ${{ secrets.PORTAINER_WEBHOOK_ID }}

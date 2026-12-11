@@ -70,3 +70,4 @@ services:
       - DISCORD_WEBHOOK_URL=http://test-discord:8080/webhook
       - NOTIFY_ON_RESTART=true
       - ALERT_COOLDOWN=3600
+      - STARTUP_GRACE_PERIOD=${STARTUP_GRACE_PERIOD:-0}
