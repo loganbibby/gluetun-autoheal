@@ -4,6 +4,7 @@ Marker files (they persist across container restarts; tests create them with doc
   /tmp/stay-broken  never become healthy
   /tmp/slow-start   seconds to wait before becoming healthy
 """
+
 import base64
 import http.client
 import os
@@ -41,7 +42,9 @@ class Proxy(BaseHTTPRequestHandler):
             return
 
         try:
-            upstream = http.client.HTTPConnection(url.hostname, url.port or 80, timeout=5)
+            upstream = http.client.HTTPConnection(
+                url.hostname, url.port or 80, timeout=5
+            )
             upstream.request("GET", url.path or "/")
             response = upstream.getresponse()
             self.reply(response.status, response.read())
@@ -63,7 +66,8 @@ server = ThreadingHTTPServer(("", PORT), Proxy)
 if not os.path.exists("/tmp/stay-broken"):
     delay = 0
     if os.path.exists("/tmp/slow-start"):
-        delay = int(open("/tmp/slow-start").read().strip())
+        with open("/tmp/slow-start") as f:
+            delay = int(f.read().strip())
     threading.Thread(target=mark_healthy, args=(delay,), daemon=True).start()
 
 server.serve_forever()

@@ -1,4 +1,5 @@
 """Stand-in for a Discord webhook: logs one line per POST."""
+
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 

@@ -2,7 +2,7 @@
 # Integration tests for vpn-heal.sh against stub containers (see docker-compose.test.yml).
 # No pipefail on purpose: `docker logs | grep -q` would otherwise fail on SIGPIPE.
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 
 COMPOSE=(docker compose -p vpn-heal-test -f docker-compose.test.yml)
 PRIMARY=test-primary

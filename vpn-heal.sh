@@ -61,6 +61,7 @@ nap() {
 }
 
 docker_curl() {
+  # shellcheck disable=SC2086
   curl --max-time "${CURL_TIMEOUT}" --no-buffer -s \
   ${CA} ${CLIENT_KEY} ${CLIENT_CERT} \
   ${UNIX_SOCK} \
